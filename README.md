@@ -2,6 +2,8 @@
 
 LangChain.js tools for [AgentSearch](https://agentsearchhq.com/?utm_source=agentsearchhq-langchain&utm_medium=package): live web search for agents. Free search needs no API key.
 
+**Need more than the free tier? Get a card key.** Buy a prepaid AgentSearch API key by card (Stripe; $5, $10 or $25 packs; no crypto wallet needed) at [agentsearchhq.com/pricing#card](https://agentsearchhq.com/pricing?utm_source=agentsearchhq-langchain&utm_medium=readme&utm_campaign=cardkey-first#card), set `AGENTSEARCH_CARD_KEY=as_live_…`, and every tool pays from the key's balance at the same per-call prices (charged only on success). Details: [Pay by card](#pay-by-card-prepaid-api-key-no-wallet-070).
+
 | Tool | Name | Cost |
 |---|---|---|
 | `AgentSearchTool` | `agentsearch_search` | **Free** with no wallet (25 free searches per IP in total, then pay per call, subject to shared daily capacity; up to 5 results; no key). With a wallet configured, $0.003/call (from 0.6.0; `mode: "free"` or `AGENTSEARCH_MODE=free` keeps it free). |
@@ -11,7 +13,7 @@ LangChain.js tools for [AgentSearch](https://agentsearchhq.com/?utm_source=agent
 | `AgentSearchNewsTool` | `agentsearch_news_search` | Paid, recent news articles with publish dates, $0.003 (direct x402 only; not charged when there are no results) |
 | `AgentSearchScreenshotTool` | `agentsearch_screenshot` | Paid, PNG/JPEG page screenshot, $0.004 (direct x402 only). Image bytes go to the tool **artifact**, not the model text |
 
-New in 0.5.4: `freeSearch()` tolerates tool-input objects and framework config objects in its arguments instead of sending them to the relay (fixes HTTP 400s). New in 0.5.1: queries under 2 characters are rejected client-side, and relay input errors say to fix the input instead of retrying. New in 0.5.0: news search, screenshots, search filters (freshness or date range, country, language, include/exclude domains) on paid search, news and search-and-read, and a no-wallet free trial for extract and render. See the [CHANGELOG](CHANGELOG.md).
+New in 0.7.0: pay by card with a prepaid API key (`AGENTSEARCH_CARD_KEY=as_live_…`), no wallet needed. New in 0.5.4: `freeSearch()` tolerates tool-input objects and framework config objects in its arguments instead of sending them to the relay (fixes HTTP 400s). New in 0.5.1: queries under 2 characters are rejected client-side, and relay input errors say to fix the input instead of retrying. New in 0.5.0: news search, screenshots, search filters (freshness or date range, country, language, include/exclude domains) on paid search, news and search-and-read, and a no-wallet free trial for extract and render. See the [CHANGELOG](CHANGELOG.md).
 
 ## Install
 
@@ -77,6 +79,36 @@ const pngBase64 = msg.artifact?.screenshot?.base64;   // msg.content has metadat
 
 **Free trial (no wallet):** extract and render work without a wallet through the AgentSearch free relay: 5 extracts and 3 renders per day per IP (resets 00:00 UTC, subject to shared daily capacity, no screenshots). Results carry a `note` and a `free_trial` object with what's left today. Set `AGENTSEARCH_FREE_TRIAL=0` to turn it off. When it runs out, the error explains how to continue with a wallet.
 
+## Pay by card: prepaid API key, no wallet (0.7.0+)
+
+No crypto wallet? Buy a prepaid AgentSearch API key by card at [agentsearchhq.com/pricing#card](https://agentsearchhq.com/pricing?utm_source=agentsearchhq-langchain&utm_medium=readme#card). Payments are processed by Stripe; the key starts with `as_live_` and is shown once, so store it like a password.
+
+| Pack | Credit | Buy |
+|---|---|---|
+| $5 | $5.00 (about 1,666 searches) | [Pay by card](https://buy.stripe.com/14A9AM4NycLLdXTfkbfrW00) |
+| $10 | $10.50 (+5% bonus) | [Pay by card](https://buy.stripe.com/4gM28kbbW4ffbPLeg7frW01) |
+| $25 | $27.50 (+10% bonus) | [Pay by card](https://buy.stripe.com/cNi7sE4NycLLg612xpfrW02) |
+
+```bash
+export AGENTSEARCH_CARD_KEY=as_live_YOUR_KEY
+```
+
+```ts
+import { AgentSearchTool, AgentSearchExtractTool, agentSearchTools } from "@agentsearchhq/langchain";
+
+const search = AgentSearchTool();                                  // uses AGENTSEARCH_CARD_KEY
+const extract = AgentSearchExtractTool({ apiKey: "as_live_..." }); // or pass it explicitly (alias cardKey)
+const tools = agentSearchTools({ apiKey: process.env.MY_AGENTSEARCH_KEY });
+```
+
+- Every tool then calls `https://api.agentsearchhq.com/v1/{search,news,extract,render,search_and_read,screenshot}` with `Authorization: Bearer <key>` and pays from the key's balance at the same per-call prices as x402 (search $0.003, news $0.003, extract $0.002, render $0.005, search-and-read $0.005, screenshot $0.004), charged only on success. No wallet, no x402 signing.
+- Each result includes `billing` (`charged_usd`, `balance_usd`, `low_balance`, and `top_up` when the balance is low); search results say `agentsearch_mode: "paid: AgentSearch API key …"`. Fields the `/v1` API does not accept are dropped before the call (listed in `billing.droppedFields`) instead of causing an HTTP 400.
+- Errors say what to do and never contain the key: 401 fix or replace the key, 402 top up (the same key keeps working), 403 suspended, 429 back off, other 4xx fix the input (not retryable). Failed calls are not charged.
+- The key is never logged (one stderr line shows only its source and a short `sha256:` fingerprint) and is sent only to `api.agentsearchhq.com` over HTTPS (`AGENTSEARCH_API_URL` / `apiUrl` overrides the host; https only, http only for localhost).
+- `AGENTSEARCH_MODE=free` (or `mode: "free"`) keeps search, news, search-and-read and screenshot on the free tier while extract/render use the key. `AGENTSEARCH_API_KEY=as_live_...` also works when `AGENTSEARCH_BASE_URL` is unset.
+- Precedence: `AGENTSEARCH_BASE_URL` > card key (`apiKey` option > `AGENTSEARCH_CARD_KEY` > `AGENTSEARCH_API_KEY=as_live_...`) > wallet (x402) > free tier. With no key set, nothing changes.
+- Docs: [API keys (pay by card)](https://agentsearchhq.com/docs/api-key?utm_source=agentsearchhq-langchain&utm_medium=package).
+
 ## Paid mode (search, extract, render, search-and-read, news, screenshot)
 
 Set `AGENTSEARCH_WALLET_PRIVATE_KEY` (or `POCKET_PRIVATE_KEY`, the name used by the Pocket Network portal tooling) to the private key of a **new wallet made only for this**, funded with a little USDC on Base (e.g. $1; no ETH needed). Since 0.3.0 calls are paid per request over x402 **directly to AgentSearch's own API** (`https://api.agentsearchhq.com`, USDC on Base, settled only on success): search $0.003, news $0.003, extract $0.002, render $0.005, screenshot $0.004, search-and-read $0.005 ([pricing](https://agentsearchhq.com/pricing?utm_source=agentsearchhq-langchain&utm_medium=package)). $1 covers about 500 extracts or 200 search-and-read calls. Prefer the Pocket Network Agentic Portal ($0.005 per call; search, extract and render only)? Set `AGENTSEARCH_PAYMENT_ROUTE=pocket`. On the direct route extract takes `url`, `max_chars` and `include_links`, and render takes only `url`; other options are dropped and listed in `payment.droppedFields`. With a wallet, search pays $0.003 per call too unless you set `mode: "free"` or `AGENTSEARCH_MODE=free`.
@@ -87,6 +119,9 @@ Set `AGENTSEARCH_WALLET_PRIVATE_KEY` (or `POCKET_PRIVATE_KEY`, the name used by 
 
 | Env var | Default |
 |---|---|
+| `AGENTSEARCH_CARD_KEY` | unset (card-paid prepaid API key `as_live_…`; when set every tool pays from the key via `https://api.agentsearchhq.com/v1/{tool}`, ahead of any wallet) |
+| `AGENTSEARCH_API_KEY` | unset (a value starting with `as_live_` is used as the card key when `AGENTSEARCH_BASE_URL` is unset) |
+| `AGENTSEARCH_API_URL` | `https://api.agentsearchhq.com` (host for the card key; https only) |
 | `AGENTSEARCH_WALLET_PRIVATE_KEY` / `POCKET_PRIVATE_KEY` | unset (paid tools disabled; extract/render use the free trial) |
 | `AGENTSEARCH_FREE_TRIAL` | on; `0` turns off the no-wallet extract/render trial |
 | `AGENTSEARCH_WALLET_FILE` | unset (path to a wallet file instead of a pasted key; `agentcash` = `~/.agentcash/wallet.json`) |

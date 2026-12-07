@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 (2026-12-07)
+
+- **Pay by card, no crypto wallet.** New card-paid prepaid API keys (`as_live_...`, bought at https://agentsearchhq.com/pricing#card, docs https://agentsearchhq.com/docs/api-key). Set `AGENTSEARCH_CARD_KEY=as_live_...` or pass `apiKey` (alias `cardKey`) to any tool or `agentSearchTools()`, and every tool calls `https://api.agentsearchhq.com/v1/{search,news,extract,render,search_and_read,screenshot}` with `Authorization: Bearer <key>`, paying from the key's balance at the same per-call prices (charged only on success). `AGENTSEARCH_API_KEY` is also accepted when it starts with `as_live_` and `AGENTSEARCH_BASE_URL` is unset. `AGENTSEARCH_API_URL` / `apiUrl` override the host (https only; localhost allowed for tests).
+- Precedence: `AGENTSEARCH_BASE_URL` > card key > wallet (x402) > free relay. `AGENTSEARCH_MODE=free` / `mode: "free"` keeps search, news, search-and-read and screenshot on the free relay while extract/render use the key. Results carry a `billing` object (`charged_usd`, `balance_usd`, `low_balance`, `top_up`, `droppedFields`); search results say `agentsearch_mode: "paid: AgentSearch API key ..."`. Fields `/v1` does not accept are dropped client-side instead of returning HTTP 400.
+- Clear, key-free errors for 401 (fix/replace key), 402 (top up), 403 (suspended), 429 (back off), other 4xx (fix input, not retryable). The key is never logged or echoed (one stderr line shows a `sha256:` fingerprint).
+- Free-limit messages (relay 429/402, extract/render free trial, paid-only notices) now point to the card key first (pricing#card), wallet second. A relay 402 on free search now returns the free-limit message. Tool descriptions mention the card key. New exports: `CARD_KEY_ENV_VAR`, `BUY_KEY_URL`, `API_KEY_DOCS_URL`, `hasCardKey`, `readCardKey`, `usesCardKey`, `callWithCardKey`, `cardKeyErrorText`, `cardKeyBody`, `cardKeyFingerprint`, `CardKeyError`, and more.
+- Without a key, routing and behavior are unchanged from 0.6.2. Mirrors `@agentsearchhq/agentsearch-mcp` 1.9.1 and `langchain-agentsearch` (Python) 0.9.0.
+
 ## 0.6.2 (2026-11-21)
 
 - News, Search + Read and Screenshot use the free relay by default (10 free calls per IP in total each). Paid x402 only when a wallet is set and AGENTSEARCH_MODE=paid (or mode: "paid").

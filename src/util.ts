@@ -14,7 +14,9 @@ export function isSecureOrLocalUrl(raw: string): boolean {
 }
 
 export const PACKAGE_NAME = "@agentsearchhq/langchain";
-export const PACKAGE_VERSION = "0.6.1";
+export const PACKAGE_VERSION = "0.7.0";
+/** utm_source used in links this package prints. */
+export const UTM_SOURCE = "agentsearchhq-langchain";
 
 /** Anonymous package tag (name/version only) so AgentSearch can count usage per integration.
  *  Opt out with AGENTSEARCH_NO_CLIENT_TAG=1. AGENTSEARCH_SELF=1 marks our own test traffic. */
